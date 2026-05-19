@@ -1,0 +1,1264 @@
+<!DOCTYPE html> 
+<html lang="en"> 
+<head> 
+    <title>Diamond Pro: Tactical</title> 
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0"> 
+<!-- Link to the manifest for general PWA support -->
+<link rel="manifest" href="manifest.json">
+<!-- Specific iOS tag to make the home screen icon work on iPhone -->
+<link rel="apple-touch-icon" href="icon.png">
+    <style> 
+        :root { 
+            --stadium-dark: #0f172a; --clay: #b45309; --grass: #15803d; 
+            --gold: #fbbf24; --action-blue: #3b82f6; --red: #ef4444; 
+        } 
+
+        body { font-family: 'Segoe UI', Roboto, sans-serif; background: var(--stadium-dark); color: white; margin: 0; padding: 10px; overflow-x: hidden; } 
+
+        .app-card { max-width: 500px; margin: auto; background: #1e293b; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.5); position: relative; } 
+
+        #setup-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #1e293b; z-index: 100; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; overflow-y: auto; } 
+        .setup-section { margin-bottom: 20px; border-bottom: 1px solid #334155; padding-bottom: 15px; } 
+
+        .setup-title { font-weight: 800; color: var(--gold); margin-bottom: 10px; text-transform: uppercase; font-size: 0.9rem; } 
+
+        .start-btn { background: var(--grass); color: white; padding: 15px; border-radius: 12px; border: none; font-weight: 800; cursor: pointer; margin-top: auto; } 
+
+        .setup-lineup-container { display: flex; gap: 15px; max-height: 250px; overflow-y: auto; padding-right: 5px; } 
+        .setup-team-col { flex: 1; display: flex; flex-direction: column; } 
+        .setup-player-row { display: flex; gap: 5px; margin-bottom: 6px; align-items: center; } 
+        .setup-player-row span { font-size: 0.75rem; color: #94a3b8; width: 14px; text-align: center; font-weight: bold; } 
+        .setup-player-row select { width: 65px; padding: 5px; font-size: 0.75rem; } 
+        .setup-player-row input { padding: 5px; font-size: 0.75rem; } 
+
+        .btn-add-slot { background: #334155; border: 1px dashed var(--action-blue); color: var(--action-blue); padding: 4px; font-size: 0.65rem; border-radius: 4px; font-weight: bold; cursor: pointer; text-align: center; margin-top: 2px; margin-bottom: 10px; } 
+
+        .scoreboard { background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%); padding: 15px; border-bottom: 2px solid #334155; position: relative; } 
+         
+        .btn-reset-e {  
+            position: absolute; left: 15px; top: 15px; width: 34px; height: 34px;  
+            background: var(--red); color: black; border-radius: 50%;  
+            border: 2.5px solid white; font-weight: 900; cursor: pointer;  
+            display: flex; align-items: center; justify-content: center;  
+            font-size: 1.1rem; box-shadow: 0 4px 12px rgba(0,0,0,0.5);  
+            transition: all 0.1s ease; z-index: 10;  
+        } 
+
+        .inning-badge { background: var(--clay); color: white; padding: 6px 15px; border-radius: 20px; font-size: 0.75rem; font-weight: bold; margin-bottom: 10px; display: inline-block; text-transform: uppercase; min-width: 150px; text-align: center; } 
+        .score-flex { display: flex; justify-content: space-between; align-items: center; } 
+        .score-big { font-size: 3rem; font-weight: 800; color: white; } 
+        .team-label { font-size: 0.65rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; font-weight: bold; } 
+
+        .dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #475569; display: inline-block; margin: 0 2px; } 
+        .dot.active { background: var(--red); border-color: #ef4444; box-shadow: 0 0 8px #ef4444; } 
+
+        .diamond-container { padding: 40px 30px; display: flex; flex-direction: column; align-items: center; background: radial-gradient(circle, #166534 0%, #0f172a 100%); position: relative; } 
+
+        .diamond { width: 140px; height: 140px; border: 2px dashed rgba(255,255,255,0.2); transform: rotate(45deg); position: relative; } 
+
+        .base { position: absolute; width: 24px; height: 24px; background: #475569; transform: rotate(-45deg); border: 2px solid white; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: bold; } 
+        .base.occupied { background: white; color: var(--stadium-dark); box-shadow: 0 0 15px white; } 
+        .second-base { top: -12px; left: -12px; }      
+        .first-base { top: -12px; right: -12px; }       
+        .third-base { bottom: -12px; left: -12px; }    
+
+        .home-plate { bottom: -22px; right: -22px; width: 32px; height: 32px; clip-path: polygon(50% 0%, 100% 35%, 100% 100%, 0% 100%, 0% 35%); background: #f8fafc; color: #0f172a; border: none; transform: rotate(-45deg); pointer-events: none; } 
+
+        .po-button-action {  
+            position: absolute; left: 10px; bottom: 104px;  
+            width: 24px; height: 24px; background: #334155; border: 2px solid var(--red); border-radius: 4px;  
+            display: flex; align-items: center; justify-content: center; font-size: 8px; font-weight: 900; color: white;  
+            cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.3);  
+        } 
+
+        .es-button-action {  
+            position: absolute; left: 10px; bottom: 72px;  
+            width: 24px; height: 24px; background: #334155; border: 2px solid var(--action-blue); border-radius: 4px;  
+            display: flex; align-items: center; justify-content: center; font-size: 8px; font-weight: 900; color: white;  
+            cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.3);  
+        } 
+
+        .er-button-action {  
+            position: absolute; left: 10px; bottom: 40px;  
+            width: 24px; height: 24px; background: #334155; border: 2px solid var(--gold); border-radius: 4px;  
+            display: flex; align-items: center; justify-content: center; font-size: 8px; font-weight: 900; color: white;  
+            cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.3);  
+        } 
+
+        #generic-overlay {  
+            display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%;  
+            background: rgba(15, 23, 42, 0.95); z-index: 200; flex-direction: column;  
+            justify-content: center; align-items: center; padding: 20px; box-sizing: border-box;  
+        } 
+
+        .overlay-card { background: #1e293b; padding: 20px; border-radius: 15px; border: 1px solid var(--action-blue); width: 85%; max-height: 90%; overflow-y: auto; } 
+
+        .overlay-title { font-weight: 800; color: var(--gold); margin-bottom: 15px; font-size: 0.9rem; text-align: center; text-transform: uppercase; } 
+
+        .controls-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 15px; } 
+
+        .btn { padding: 12px 5px; border-radius: 10px; border: none; font-weight: bold; color: white; cursor: pointer; font-size: 0.75rem; border-bottom: 3px solid rgba(0,0,0,0.3); } 
+        .btn-hit { background: var(--grass); } 
+        .btn-hr { background: var(--action-blue); }  
+        .btn-out { background: #be123c; } 
+        .btn-util { background: #475569; } 
+
+        .tab-bar { display: flex; background: #0f172a; } 
+
+        .tab-btn { flex: 1; padding: 12px 2px; border: none; background: none; color: #64748b; font-weight: bold; cursor: pointer; font-size: 0.65rem; } 
+        .tab-btn.active { color: white; border-bottom: 3px solid var(--action-blue); } 
+         
+        .panel { display: none; padding: 15px; height: 320px; overflow-y: auto; box-sizing: border-box; } 
+        .panel.active { display: block; } 
+         
+        input, select { background: #1e293b; color: white; border: 1px solid #475569; padding: 8px; border-radius: 4px; box-sizing: border-box; font-size: 0.85rem; width: 100%; } 
+        .subbed-player { color: var(--red) !important; text-decoration: line-through; opacity: 0.7; } 
+        .removed-player { color: var(--red) !important; } 
+        .removed-player input { color: var(--red) !important; } 
+         
+        .at-bat-highlight { background: rgba(59, 130, 246, 0.25) !important; border-left: 4px solid var(--gold) !important; } 
+        .at-bat-highlight input { border-color: var(--gold) !important; color: var(--gold) !important; font-weight: bold; } 
+
+        .btn-sub { background: #64748b; padding: 4px 8px; font-size: 0.65rem; border-radius: 4px; border: none; color: white; cursor: pointer; } 
+
+        .btn-panel-action { background: #1e293b; border: 1px dashed var(--gold); color: var(--gold); padding: 6px; font-size: 0.7rem; border-radius: 6px; font-weight: bold; cursor: pointer; text-align: center; width: 100%; margin-top: 12px; } 
+         
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; } 
+        td { padding: 4px 2px; } 
+
+        .box-section-title { background: #334155; padding: 5px 10px; font-size: 0.7rem; font-weight: bold; color: var(--gold); border-radius: 4px; margin-top: 15px; } 
+        .total-row td { border-top: 2px solid #475569; font-weight: 800; color: var(--gold); font-size: 0.75rem; } 
+         
+        .roster-checkbox { width: 16px; height: 16px; margin: 0 2px 0 0; vertical-align: middle; cursor: default; } 
+
+        .edit-stats-table th { font-size: 0.65rem; color: #94a3b8; text-align: center; padding: 4px; }
+        .edit-stats-table td { padding: 4px; }
+        .edit-stats-table input { padding: 4px; font-size: 0.8rem; text-align: center; }
+    </style> 
+</head> 
+<body> 
+
+ <div class="app-card"> 
+     <div id="generic-overlay"> 
+         <div class="overlay-card" id="overlay-content-area"></div> 
+     </div> 
+
+     <div id="setup-screen"> 
+         <h2 style="margin:0 0 20px 0; font-weight: 900;">DIAMOND PRO <span style="color:var(--action-blue)">LL</span></h2> 
+         <div class="setup-section"> 
+             <div class="setup-title">1. Teams & Game Length</div> 
+             <input id="away-name-in" placeholder="Away Team" style="margin-bottom: 8px;" oninput="updateSetupHeaders()"> 
+             <input id="home-name-in" placeholder="Home Team" style="margin-bottom: 8px;" oninput="updateSetupHeaders()"> 
+             <div style="display:flex; align-items:center; gap:10px; margin-top:5px;"> 
+                 <label style="font-size:0.75rem;">Game Innings:</label> 
+                 <input id="max-innings-in" type="number" value="6" style="width: 60px;"> 
+             </div> 
+         </div> 
+         <div class="setup-section"> 
+             <div class="setup-title">2. Starting Pitchers</div> 
+             <input id="away-p-in" placeholder="Away Pitcher" style="margin-bottom: 8px;"> 
+             <input id="home-p-in" placeholder="Home Pitcher"> 
+         </div> 
+          
+         <div class="setup-section" style="flex-grow: 1; display: flex; flex-direction: column; min-height: 200px;"> 
+             <div class="setup-title">3. Lineups & Positions</div> 
+             <div class="setup-lineup-container"> 
+                 <div class="setup-team-col"> 
+                     <div style="font-size:0.7rem; font-weight:bold; color:var(--action-blue); margin-bottom:5px;" id="setup-away-heading">AWAY LINEUP</div> 
+                     <div id="setup-away-slots"></div> 
+                     <button class="btn-add-slot" onclick="addSetupSlot('away')">+ Add Slot</button> 
+                 </div> 
+                 <div class="setup-team-col"> 
+                     <div style="font-size:0.7rem; font-weight:bold; color:var(--action-blue); margin-bottom:5px;" id="setup-home-heading">HOME LINEUP</div> 
+                     <div id="setup-home-slots"></div> 
+                     <button class="btn-add-slot" onclick="addSetupSlot('home')">+ Add Slot</button> 
+                 </div> 
+             </div> 
+         </div> 
+          
+         <button class="start-btn" onclick="startGame()">START GAME</button> 
+     </div> 
+
+     <div class="scoreboard"> 
+         <button class="btn-reset-e" onclick="resetGame()">E</button> 
+         <center><div class="inning-badge" id="inning-text">PRE-GAME</div></center> 
+         <div class="score-flex"> 
+             <div style="text-align:center"> 
+                 <div id="away-name-label" class="team-label">AWAY</div> 
+                 <div class="score-big" id="score-away">0</div> 
+             </div> 
+             <div style="text-align:center"> 
+                 <div style="font-size:0.6rem; color:#64748b">OUTS</div> 
+                 <div class="outs-dots"><div class="dot" id="out-1"></div><div class="dot" id="out-2"></div></div> 
+             </div> 
+             <div style="text-align:center"> 
+                 <div id="home-name-label" class="team-label">HOME</div> 
+                 <div class="score-big" id="score-home">0</div> 
+             </div> 
+         </div> 
+     </div> 
+
+     <div class="live-stats"> 
+         <div style="display:flex; gap:10px; padding:10px 15px; width:100%"> 
+             <div style="flex:1; background:#334155; padding:10px; border-radius:12px; border-left:4px solid var(--action-blue)"> 
+                 <span id="live-batter" style="font-weight:bold; font-size:0.9rem;">---</span> 
+                 <div style="font-size:0.8rem; color:var(--gold)" id="live-batter-stats">0-0</div> 
+             </div> 
+             <div style="flex:1; background:#334155; padding:10px; border-radius:12px; border-left:4px solid var(--gold)"> 
+                 <span id="live-pitcher" style="font-weight:bold; font-size:0.9rem;">---</span> 
+                 <div style="font-size:0.8rem; color:var(--gold)" id="live-pitcher-stats">0.00 IP | 0K 0BB</div> 
+             </div> 
+         </div> 
+     </div> 
+
+     <div class="diamond-container"> 
+         <div class="po-button-action" onclick="openPickOffOverlay()">PO</div> 
+         <div class="es-button-action" onclick="openScoreOverlay()">ES</div> 
+         <div class="er-button-action" onclick="openFieldErrorOverlay()">ER</div> 
+         <div class="diamond"> 
+             <div class="base second-base" id="base-2" onclick="handleBaseInteraction(2)">2</div> 
+             <div class="base first-base" id="base-1" onclick="handleBaseInteraction(1)">1</div> 
+             <div class="base third-base" id="base-3" onclick="handleBaseInteraction(3)">3</div> 
+             <div class="base home-plate">H</div> 
+         </div> 
+     </div> 
+
+     <div class="controls-grid" id="action-controls"> 
+         <button class="btn btn-hit" onclick="recordAction('1B')">SINGLE</button> 
+         <button class="btn btn-hit" onclick="recordAction('2B')">DOUBLE</button> 
+         <button class="btn btn-hit" onclick="recordAction('3B')">TRIPLE</button> 
+         <button class="btn btn-util" onclick="recordAction('BB')">WALK</button> 
+         <button class="btn btn-hr" onclick="recordAction('HR')">HOME RUN</button> 
+         <button class="btn btn-util" onclick="recordAction('HBP')">HBP</button> 
+         <button class="btn btn-out" onclick="recordAction('K')">K (SO)</button> 
+         <button class="btn btn-out" onclick="recordAction('O')">OUT</button> 
+         <button class="btn btn-out" onclick="recordAction('DP')">DBL PLAY</button> 
+     </div> 
+
+     <div class="tab-bar"> 
+         <button class="tab-btn active" onclick="openTab('away-roster', this)">AWAY</button> 
+         <button class="tab-btn" onclick="openTab('home-roster', this)">HOME</button> 
+         <button class="tab-btn" onclick="openTab('pitchers', this)">PITCHERS</button> 
+         <button class="tab-btn" onclick="openTab('box-score', this)">BOX SCORE</button> 
+     </div> 
+
+     <div id="away-roster" class="panel active"> 
+         <table id="away-table"></table> 
+         <button class="btn-panel-action" onclick="openAddLiveBatterOverlay('away')">+ Add Extra Batter</button> 
+     </div> 
+     <div id="home-roster" class="panel"> 
+         <table id="home-table"></table> 
+         <button class="btn-panel-action" onclick="openAddLiveBatterOverlay('home')">+ Add Extra Batter</button> 
+     </div> 
+      
+     <div id="pitchers" class="panel"> 
+         <div class="box-section-title" id="away-pitcher-header">AWAY PITCHERS</div> 
+         <table id="away-pitcher-table"></table> 
+         <button class="btn btn-util btn-narrow" onclick="openReliefOverlay('away')">+ Add Away Relief</button> 
+
+         <div class="box-section-title" id="home-pitcher-header">HOME PITCHERS</div> 
+         <table id="home-pitcher-table"></table> 
+         <button class="btn btn-util btn-narrow" onclick="openReliefOverlay('home')">+ Add Home Relief</button> 
+     </div> 
+
+     <div id="box-score" class="panel">
+         <button class="btn btn-util" style="width:100%; margin-bottom:10px; border-color:var(--gold);" onclick="openEditStatsWorkflow()">⚙️ EDIT STATS HUB</button>
+         <div id="box-content"></div>
+     </div> 
+ </div> 
+
+ <script> 
+     let state = { 
+         gameStarted: false, gameEnded: false, 
+         inning: 1, side: 'away', outs: 0, maxInnings: 6, 
+         teamNames: { away: "AWAY", home: "HOME" }, 
+         scores: { away: 0, home: 0 }, 
+         idx: { away: 0, home: 0 }, 
+         rosters: { away: [], home: [] }, 
+         pitchers: { away: [], home: [] }, 
+         bases: { 1: null, 2: null, 3: null }, 
+         lastOutPlayer: { away: null, home: null } 
+     }; 
+
+     const POSITIONS = ['P', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH', 'PH', 'PR']; 
+     const DEFAULT_PRE_POSITIONS = ['CF', 'SS', '1B', '3B', 'LF', '2B', 'RF', 'C', 'DH']; 
+      
+     let setupCounts = { away: 9, home: 9 }; 
+
+     function init() { 
+         state.rosters.away = []; state.rosters.home = []; 
+         buildSetupLineupInputs('away'); 
+         buildSetupLineupInputs('home'); 
+     } 
+
+     function buildSetupLineupInputs(side) { 
+         const container = document.getElementById(`setup-${side}-slots`); 
+         let html = ''; 
+         for (let i = 0; i < setupCounts[side]; i++) { 
+             const defaultPos = DEFAULT_PRE_POSITIONS[i] || 'DH'; 
+             html += ` 
+                 <div class="setup-player-row"> 
+                     <span>${i + 1}</span> 
+                     <select id="setup-${side}-pos-${i}"> 
+                         ${POSITIONS.map(pos => `<option value="${pos}" ${pos === defaultPos ? 'selected' : ''}>${pos}</option>`).join('')} 
+                     </select> 
+                     <input type="text" id="setup-${side}-name-${i}" placeholder="Player ${i + 1}"> 
+                 </div>`; 
+         } 
+         container.innerHTML = html; 
+     } 
+
+     function addSetupSlot(side) { 
+         let cachedValues = []; 
+         for (let i = 0; i < setupCounts[side]; i++) { 
+             cachedValues.push({ 
+                 name: document.getElementById(`setup-${side}-name-${i}`).value, 
+                 pos: document.getElementById(`setup-${side}-pos-${i}`).value 
+             }); 
+         } 
+
+         setupCounts[side]++; 
+         buildSetupLineupInputs(side); 
+
+         for (let i = 0; i < cachedValues.length; i++) { 
+             document.getElementById(`setup-${side}-name-${i}`).value = cachedValues[i].name; 
+             document.getElementById(`setup-${side}-pos-${i}`).value = cachedValues[i].pos; 
+         } 
+     } 
+
+     function updateSetupHeaders() { 
+         const awayIn = document.getElementById('away-name-in').value.trim().toUpperCase(); 
+         const homeIn = document.getElementById('home-name-in').value.trim().toUpperCase(); 
+         document.getElementById('setup-away-heading').innerText = (awayIn || "AWAY") + " LINEUP"; 
+         document.getElementById('setup-home-heading').innerText = (homeIn || "HOME") + " LINEUP"; 
+     } 
+
+     function startGame() { 
+         state.teamNames.away = document.getElementById('away-name-in').value.trim() || "AWAY"; 
+         state.teamNames.home = document.getElementById('home-name-in').value.trim() || "HOME"; 
+         state.maxInnings = parseInt(document.getElementById('max-innings-in').value) || 6; 
+         state.pitchers.away = []; state.pitchers.home = []; 
+         state.idx.away = 0; state.idx.home = 0; 
+         state.lastOutPlayer = { away: null, home: null }; 
+          
+         state.rosters.away = [];  
+         state.rosters.home = []; 
+          
+         ['away', 'home'].forEach(side => { 
+             for(let i = 0; i < setupCounts[side]; i++) { 
+                 const pName = document.getElementById(`setup-${side}-name-${i}`).value.trim(); 
+                 const pPos = document.getElementById(`setup-${side}-pos-${i}`).value; 
+                 state.rosters[side].push({  
+                     name: pName || `Player ${i + 1}`,  
+                     pos: pPos,  
+                     ab: 0, h: 0, rbi: 0, r: 0, errors: 0, 
+                     subbed: false, removed: false, 
+                     history: []  
+                 }); 
+             } 
+         }); 
+
+         addPitcher('away', document.getElementById('away-p-in').value.trim() || "Away Pitcher"); 
+         addPitcher('home', document.getElementById('home-p-in').value.trim() || "Home Pitcher"); 
+         state.gameStarted = true; 
+         document.getElementById('setup-screen').style.display = 'none'; 
+          
+         verifyActiveBatterIndex('away'); 
+         verifyActiveBatterIndex('home'); 
+          
+         updateUI(); 
+     } 
+
+     function showOverlay(content) { 
+         document.getElementById('overlay-content-area').innerHTML = content; 
+         document.getElementById('generic-overlay').style.display = 'flex'; 
+     } 
+
+     function closeOverlay() { 
+         document.getElementById('generic-overlay').style.display = 'none'; 
+     } 
+
+     function openScoreOverlay() { 
+         if(!state.gameStarted) return; 
+         const html = ` 
+             <div class="overlay-title">Manual Score Override</div> 
+             <label style="font-size:0.7rem; color:#94a3b8;">${state.teamNames.away}</label> 
+             <input type="number" id="m-away" value="${state.scores.away}" style="margin-bottom:10px; font-size:1.2rem; text-align:center;"> 
+             <label style="font-size:0.7rem; color:#94a3b8;">${state.teamNames.home}</label> 
+             <input type="number" id="m-home" value="${state.scores.home}" style="margin-bottom:20px; font-size:1.2rem; text-align:center;"> 
+             <div style="display:flex; gap:10px;"> 
+                 <button class="btn btn-util" style="flex:1" onclick="closeOverlay()">CANCEL</button> 
+                 <button class="btn btn-hit" style="flex:1" onclick="saveScores()">SAVE</button> 
+             </div> 
+         `; 
+         showOverlay(html); 
+     } 
+
+     function saveScores() { 
+         state.scores.away = parseInt(document.getElementById('m-away').value) || 0; 
+         state.scores.home = parseInt(document.getElementById('m-home').value) || 0; 
+         updateUI(); closeOverlay(); 
+     } 
+
+     function openFieldErrorOverlay() {
+         if(!state.gameStarted || state.gameEnded) return;
+         let fieldingSide = (state.side === 'away') ? 'home' : 'away';
+         
+         let optionsHtml = '';
+         state.rosters[fieldingSide].forEach((p, index) => {
+             if(!p.subbed && !p.removed) {
+                 optionsHtml += `<option value="${index}">${p.name} [${p.pos}]</option>`;
+             }
+         });
+
+         const html = `
+             <div class="overlay-title" style="color:var(--gold);">Record Fielding Error</div>
+             <p style="font-size:0.8rem; text-align:center; margin-bottom:15px; color:#94a3b8;">
+                 Select the player from the defensive team (<b>${state.teamNames[fieldingSide]}</b>) charged with the error:
+             </p>
+             <label style="font-size:0.7rem; color:#94a3b8; display:block; margin-bottom:4px;">Fielder:</label>
+             <select id="error-fielder-select" style="margin-bottom:20px;">
+                 ${optionsHtml}
+             </select>
+             <div style="display:flex; gap:10px;">
+                 <button class="btn btn-util" style="flex:1" onclick="closeOverlay()">CANCEL</button>
+                 <button class="btn btn-out" style="flex:1" onclick="applyFieldError('${fieldingSide}')">CHARGE ERROR</button>
+             </div>
+         `;
+         showOverlay(html);
+     }
+
+     function applyFieldError(fieldingSide) {
+         const idx = parseInt(document.getElementById('error-fielder-select').value);
+         if(!isNaN(idx)) {
+             let player = state.rosters[fieldingSide][idx];
+             if(!player.errors) player.errors = 0;
+             player.errors++;
+             if(!player.history) player.history = [];
+             player.history.push(`E${player.errors}`);
+         }
+         closeOverlay();
+         updateUI();
+     }
+
+     function openPickOffOverlay() {
+         if(!state.gameStarted || state.gameEnded) return;
+         
+         let runnersHtml = '';
+         let entriesFound = false;
+
+         [1, 2, 3].forEach(b => {
+             if(state.bases[b]) {
+                 entriesFound = true;
+                 let rInfo = state.bases[b];
+                 let player = state.rosters[rInfo.side][rInfo.index];
+                 runnersHtml += `<option value="${b}">${b}B — ${player.name} (${state.teamNames[rInfo.side]})</option>`;
+             }
+         });
+
+         if(!entriesFound) {
+             const html = `
+                 <div class="overlay-title" style="color:var(--red);">Pick Off Blocked</div>
+                 <p style="font-size:0.85rem; text-align:center; margin-bottom:20px; color:#94a3b8;">
+                     There are currently no active runners on base to pick off.
+                 </p>
+                 <button class="btn btn-util" style="width:100%" onclick="closeOverlay()">OK</button>
+             `;
+             showOverlay(html);
+             return;
+         }
+
+         const html = `
+             <div class="overlay-title" style="color:var(--red);">Pick Off Runner</div>
+             <p style="font-size:0.8rem; text-align:center; margin-bottom:15px; color:#94a3b8;">
+                 Select the base runner caught in a pick-off play to be marked as an <b>OUT</b>:
+             </p>
+             <select id="po-base-select" style="margin-bottom:20px;">
+                 ${runnersHtml}
+             </select>
+             <div style="display:flex; gap:10px;">
+                 <button class="btn btn-util" style="flex:1" onclick="closeOverlay()">CANCEL</button>
+                 <button class="btn btn-out" style="flex:1" onclick="applyPickOff()">CONFIRM OUT</button>
+             </div>
+         `;
+         showOverlay(html);
+     }
+
+     function applyPickOff() {
+         const targetBase = parseInt(document.getElementById('po-base-select').value);
+         if(!state.bases[targetBase]) { closeOverlay(); return; }
+
+         let runnerInfo = state.bases[targetBase];
+         let player = state.rosters[runnerInfo.side][runnerInfo.index];
+         
+         if(!player.history) player.history = [];
+         player.history.push('PO');
+
+         state.bases[targetBase] = null;
+
+         let pitchingTeam = (state.side === 'away') ? 'home' : 'away';
+         let pitcher = getActivePitcher(pitchingTeam);
+         
+         handleOuts(1, pitcher);
+         closeOverlay();
+
+         checkInningSwitch();
+         updateUI();
+     }
+
+     function openEditStatsWorkflow() {
+         if(!state.gameStarted) return;
+         const html = `
+             <div class="overlay-title">Edit Stats - Select Team</div>
+             <button class="btn btn-hit" style="width:100%; margin-bottom:10px; padding:12px;" onclick="openEditStatsTypeStep('away')">${state.teamNames.away}</button>
+             <button class="btn btn-hr" style="width:100%; margin-bottom:15px; padding:12px;" onclick="openEditStatsTypeStep('home')">${state.teamNames.home}</button>
+             <button class="btn btn-util" style="width:100%;" onclick="closeOverlay()">CANCEL</button>
+         `;
+         showOverlay(html);
+     }
+
+     function openEditStatsTypeStep(side) {
+         const html = `
+             <div class="overlay-title">${state.teamNames[side]} Hub</div>
+             <button class="btn btn-hit" style="width:100%; margin-bottom:10px; padding:12px;" onclick="openEditStatsPlayerStep('${side}', 'batter')">BATTERS / LINEUP</button>
+             <button class="btn btn-hr" style="width:100%; margin-bottom:15px; padding:12px;" onclick="openEditStatsPlayerStep('${side}', 'pitcher')">PITCHERS</button>
+             <button class="btn btn-util" style="width:100%;" onclick="openEditStatsWorkflow()">← BACK</button>
+         `;
+         showOverlay(html);
+     }
+
+     function openEditStatsPlayerStep(side, type) {
+         let selectOptions = '';
+         if(type === 'batter') {
+             state.rosters[side].forEach((p, idx) => {
+                 let status = p.removed ? " (Removed)" : p.subbed ? " (Subbed)" : "";
+                 selectOptions += `<option value="${idx}">${p.name} [${p.pos}]${status}</option>`;
+             });
+         } else {
+             state.pitchers[side].forEach((p, idx) => {
+                 selectOptions += `<option value="${idx}">${p.name}</option>`;
+             });
+         }
+
+         const html = `
+             <div class="overlay-title">Select ${type.toUpperCase()}</div>
+             <select id="edit-target-idx" style="margin-bottom:20px; font-size:1rem; padding:10px;">
+                 ${selectOptions}
+             </select>
+             <div style="display:flex; gap:10px;">
+                 <button class="btn btn-util" style="flex:1" onclick="openEditStatsTypeStep('${side}')">← BACK</button>
+                 <button class="btn btn-hit" style="flex:1" onclick="openEditStatsTableEditor('${side}', '${type}')">EDIT STATS</button>
+             </div>
+         `;
+         showOverlay(html);
+     }
+
+     function openEditStatsTableEditor(side, type) {
+         const targetIndex = parseInt(document.getElementById('edit-target-idx').value);
+         let editorHtml = '';
+
+         if(type === 'batter') {
+             let p = state.rosters[side][targetIndex];
+             editorHtml = `
+                 <div class="overlay-title">Editing Hitter: ${p.name}</div>
+                 <table class="edit-stats-table" style="width:100%; margin-bottom:25px;">
+                     <tr><th>AB</th><th>H</th><th>RBI</th><th>R</th><th>E</th></tr>
+                     <tr>
+                         <td><input type="number" id="edit-b-ab" value="${p.ab}"></td>
+                         <td><input type="number" id="edit-b-h" value="${p.h}"></td>
+                         <td><input type="number" id="edit-b-rbi" value="${p.rbi}"></td>
+                         <td><input type="number" id="edit-b-r" value="${p.r || 0}"></td>
+                         <td><input type="number" id="edit-b-e" value="${p.errors || 0}"></td>
+                     </tr>
+                 </table>
+             `;
+         } else {
+             let p = state.pitchers[side][targetIndex];
+             editorHtml = `
+                 <div class="overlay-title">Editing Pitcher: ${p.name}</div>
+                 <table class="edit-stats-table" style="width:100%; margin-bottom:25px;">
+                     <tr><th>IP (Full)</th><th>Outs (0-2)</th><th>ER</th><th>K</th><th>BB</th><th>H Allowed</th></tr>
+                     <tr>
+                         <td><input type="number" id="edit-p-ip" value="${p.ip}"></td>
+                         <td><input type="number" id="edit-p-io" value="${p.io}" min="0" max="2"></td>
+                         <td><input type="number" id="edit-p-er" value="${p.er}"></td>
+                         <td><input type="number" id="edit-p-k" value="${p.k}"></td>
+                         <td><input type="number" id="edit-p-bb" value="${p.bb}"></td>
+                         <td><input type="number" id="edit-p-h" value="${p.h || 0}"></td>
+                     </tr>
+                 </table>
+             `;
+         }
+
+         const finalContainerHtml = `
+             ${editorHtml}
+             <div style="display:flex; gap:10px;">
+                 <button class="btn btn-util" style="flex:1" onclick="openEditStatsPlayerStep('${side}', '${type}')">CANCEL</button>
+                 <button class="btn btn-hit" style="flex:1" onclick="saveEditedStatsData('${side}', '${type}', ${targetIndex})">SAVE CHANGES</button>
+             </div>
+         `;
+         showOverlay(finalContainerHtml);
+     }
+
+     function saveEditedStatsData(side, type, idx) {
+         if(type === 'batter') {
+             let p = state.rosters[side][idx];
+             p.ab = parseInt(document.getElementById('edit-b-ab').value) || 0;
+             p.h = parseInt(document.getElementById('edit-b-h').value) || 0;
+             p.rbi = parseInt(document.getElementById('edit-b-rbi').value) || 0;
+             p.r = parseInt(document.getElementById('edit-b-r').value) || 0;
+             p.errors = parseInt(document.getElementById('edit-b-e').value) || 0;
+         } else {
+             let p = state.pitchers[side][idx];
+             p.ip = parseInt(document.getElementById('edit-p-ip').value) || 0;
+             p.io = parseInt(document.getElementById('edit-p-io').value) || 0;
+             p.er = parseInt(document.getElementById('edit-p-er').value) || 0;
+             p.k = parseInt(document.getElementById('edit-p-k').value) || 0;
+             p.bb = parseInt(document.getElementById('edit-p-bb').value) || 0;
+             p.h = parseInt(document.getElementById('edit-p-h').value) || 0;
+         }
+         closeOverlay();
+         updateUI();
+     }
+
+     function openSubOverlay(side, index) { 
+         const player = state.rosters[side][index]; 
+         const html = ` 
+             <div class="overlay-title">Substitution</div> 
+             <p style="font-size:0.8rem; color:#94a3b8; text-align:center;">Replacing: <b>${player.name || 'Empty Slot'}</b></p> 
+             <input type="text" id="sub-name-input" placeholder="New Player Name" style="margin-bottom:20px; text-align:center; font-size:1.1rem;"> 
+             <div style="display:flex; gap:10px;"> 
+                 <button class="btn btn-util" style="flex:1" onclick="closeOverlay()">CANCEL</button> 
+                 <button class="btn btn-hit" style="flex:1" onclick="applySub('${side}', ${index})">CONFIRM SUB</button> 
+             </div> 
+         `; 
+         showOverlay(html); 
+         setTimeout(() => document.getElementById('sub-name-input').focus(), 50); 
+     } 
+
+     function applySub(side, index) { 
+         const newName = document.getElementById('sub-name-input').value.trim(); 
+         if(!newName) return; 
+         const original = state.rosters[side][index]; 
+         original.subbed = true;  
+          
+         [1, 2, 3].forEach(b => { 
+             if (state.bases[b] && state.bases[b].side === side && state.bases[b].index === index) { 
+                 state.bases[b].index = index + 1; 
+             } 
+         }); 
+
+         state.rosters[side].splice(index + 1, 0, { name: newName, pos: original.pos, ab: 0, h: 0, rbi: 0, r: 0, errors: 0, subbed: false, removed: false, history: [] }); 
+         if (state.idx[side] >= index + 1) state.idx[side]++; 
+         updateUI(); closeOverlay(); 
+     } 
+
+     function openReliefOverlay(side) { 
+         const html = ` 
+             <div class="overlay-title">Add Relief Pitcher</div> 
+             <p style="font-size:0.8rem; color:#94a3b8; text-align:center;">Team: ${state.teamNames[side]}</p> 
+             <input type="text" id="relief-name-input" placeholder="Pitcher Name" style="margin-bottom:20px; text-align:center; font-size:1.1rem;"> 
+             <div style="display:flex; gap:10px;"> 
+                 <button class="btn btn-util" style="flex:1" onclick="closeOverlay()">CANCEL</button> 
+                 <button class="btn btn-hr" style="flex:1" onclick="applyRelief('${side}')">BRING IN</button> 
+             </div> 
+         `; 
+         showOverlay(html); 
+         setTimeout(() => document.getElementById('relief-name-input').focus(), 50); 
+     } 
+
+     function applyRelief(side) { 
+         const name = document.getElementById('relief-name-input').value.trim(); 
+         if(name) { addPitcher(side, name); updateUI(); } 
+         closeOverlay(); 
+     } 
+
+     function openAddLiveBatterOverlay(side) { 
+         if(!state.gameStarted || state.gameEnded) return; 
+          
+         let currentTotalActiveSlots = 0; 
+         state.rosters[side].forEach(p => { if(!p.subbed && !p.removed) currentTotalActiveSlots++; }); 
+         let maxOrderOption = currentTotalActiveSlots + 1; 
+
+         let optionsHtml = ''; 
+         for(let i = 1; i <= maxOrderOption; i++) { 
+             optionsHtml += `<option value="${i}" ${i === maxOrderOption ? 'selected' : ''}>Position ${i}</option>`; 
+         }
+
+         const html = ` 
+             <div class="overlay-title">Add Extra Batter</div> 
+             <p style="font-size:0.8rem; color:#94a3b8; text-align:center;">Team: ${state.teamNames[side]}</p> 
+             <input type="text" id="live-batter-name" placeholder="Player Name" style="margin-bottom:12px; text-align:center; font-size:1.1rem;"> 
+             <label style="font-size:0.75rem; color:#94a3b8; display:block; margin-bottom:5px;">Batting Order Spot:</label> 
+             <select id="live-batter-order" style="margin-bottom:20px; text-align:center;"> 
+                 ${optionsHtml} 
+             </select> 
+             <div style="display:flex; gap:10px;"> 
+                 <button class="btn btn-util" style="flex:1" onclick="closeOverlay()">CANCEL</button> 
+                 <button class="btn btn-hit" style="flex:1" onclick="applyLivePlayerSlot('${side}')">INSERT BATTER</button> 
+             </div> 
+         `; 
+         showOverlay(html); 
+         setTimeout(() => document.getElementById('live-batter-name').focus(), 50); 
+     } 
+
+     function applyLivePlayerSlot(side) { 
+         const nameIn = document.getElementById('live-batter-name').value.trim(); 
+         const targetOrder = parseInt(document.getElementById('live-batter-order').value) || 1; 
+         const name = nameIn || `Extra Player`; 
+
+         let currentActiveCount = 0; 
+         let insertionArrayIndex = state.rosters[side].length;  
+
+         for(let i = 0; i < state.rosters[side].length; i++) { 
+             let p = state.rosters[side][i]; 
+             if(!p.subbed && !p.removed) { 
+                 currentActiveCount++; 
+                 if(currentActiveCount === targetOrder) { 
+                     insertionArrayIndex = i; 
+                     break; 
+                 } 
+             } 
+         }
+
+         [1, 2, 3].forEach(b => {
+            if (state.bases[b] && state.bases[b].side === side && state.bases[b].index >= insertionArrayIndex) {
+                state.bases[b].index++;
+            }
+         });
+
+         state.rosters[side].splice(insertionArrayIndex, 0, { 
+            name: name, pos: "DH", ab: 0, h: 0, rbi: 0, r: 0, errors: 0, subbed: false, removed: false, history: [] 
+         });
+
+         if (state.idx[side] >= insertionArrayIndex) {
+             state.idx[side]++;
+         }
+
+         closeOverlay();
+         updateUI();
+     }
+
+    function handleBaseInteraction(baseNum) {
+        if (!state.gameStarted || state.gameEnded) return;
+        if (state.bases[baseNum]) {
+            openRunnerAdvancementMenu(baseNum);
+        } else {
+            state.bases[baseNum] = { side: state.side, index: state.idx[state.side] };
+            updateUI();
+        }
+    }
+
+    function openRunnerAdvancementMenu(sourceBase) {
+        const runnerInfo = state.bases[sourceBase];
+        const playerObj = state.rosters[runnerInfo.side][runnerInfo.index];
+
+        let targetBasesOptionsHtml = '';
+        for (let b = sourceBase + 1; b <= 3; b++) {
+            targetBasesOptionsHtml += `<option value="${b}">${b}B</option>`;
+        }
+        targetBasesOptionsHtml += `<option value="4">Home Plate</option>`;
+
+        const html = `
+            <div class="overlay-title">Advance Runner</div>
+            <p style="font-size:0.8rem; text-align:center; margin-bottom:15px; color:#94a3b8;">
+                Runner: <b style="color:white">${playerObj.name}</b> on <b>${sourceBase}B</b>
+            </p>
+            <label style="font-size:0.7rem; color:#94a3b8; display:block; margin-bottom:4px;">Move to Base:</label>
+            <select id="adv-target-base" style="margin-bottom:12px;">
+                ${targetBasesOptionsHtml}
+            </select>
+            <label style="font-size:0.7rem; color:#94a3b8; display:block; margin-bottom:4px;">Reason for Advancement:</label>
+            <select id="adv-reason" style="margin-bottom:20px;">
+                <option value="EB - Advance on Hit">EB - Advance on Hit</option>
+                <option value="AE - Advance on Error">AE - Advance on Error</option>
+                <option value="SB - Stolen Base">SB - Stolen Base</option>
+                <option value="SAC - Sacrifice Play">SAC - Sacrifice Play</option>
+                <option value="WP - Wild Pitch">WP - Wild Pitch</option>
+            </select>
+            <div style="display:flex; gap:10px;">
+                <button class="btn btn-util" style="flex:1" onclick="closeOverlay()">CANCEL</button>
+                <button class="btn btn-hit" style="flex:1" onclick="processManualAdvancement(${sourceBase})">EXECUTE MOVE</button>
+            </div>
+        `;
+        showOverlay(html);
+    }
+
+    function processManualAdvancement(sourceBase) {
+        const targetBase = parseInt(document.getElementById('adv-target-base').value);
+        const reason = document.getElementById('adv-reason').value;
+        
+        if (targetBase < 4 && state.bases[targetBase] !== null) {
+            const html = `
+                <div class="overlay-title" style="color:var(--red);">Base Occupied</div>
+                <p style="font-size:0.85rem; text-align:center; margin-bottom:20px; color:#94a3b8;">
+                    You cannot move this runner to base ${targetBase}B because it is currently occupied. Advance the lead runner first.
+                </p>
+                <button class="btn btn-util" style="width:100%" onclick="closeOverlay()">RETURN</button>
+            `;
+            showOverlay(html);
+            return;
+        }
+
+        const runnerInfo = state.bases[sourceBase];
+        const playerObj = state.rosters[runnerInfo.side][runnerInfo.index];
+        let pitchingTeam = (state.side === 'away') ? 'home' : 'away';
+        let pitcher = getActivePitcher(pitchingTeam);
+
+        if (!playerObj.history) playerObj.history = [];
+        playerObj.history.push(reason.split(' ')[0]);
+
+        state.bases[sourceBase] = null;
+
+        if (targetBase === 4) {
+            playerObj.r++;
+            state.scores[runnerInfo.side]++;
+            
+            if (!reason.startsWith('AE') && pitcher) {
+                pitcher.er++;
+            }
+
+            if (reason.startsWith('SAC') || reason.startsWith('EB') || reason.startsWith('AE')) {
+                let currentLineupSide = runnerInfo.side; 
+                if (state.lastOutPlayer[currentLineupSide] !== null) {
+                    let rbiTargetIndex = state.lastOutPlayer[currentLineupSide];
+                    state.rosters[currentLineupSide][rbiTargetIndex].rbi++;
+                }
+            }
+            
+            if(state.side === 'home' && state.inning >= state.maxInnings && state.scores.home > state.scores.away) {
+                closeOverlay();
+                endGame();
+                return;
+            }
+        } else {
+            state.bases[targetBase] = runnerInfo;
+        }
+
+        closeOverlay();
+        updateUI();
+    }
+
+    function advanceBaseRunners(numBases, isForcedOnly) {
+        let currentBatterObj = { side: state.side, index: state.idx[state.side] };
+        let pitchingTeam = (state.side === 'away') ? 'home' : 'away';
+        let pitcher = getActivePitcher(pitchingTeam);
+        let batterPlayer = state.rosters[state.side][state.idx[state.side]];
+
+        if (isForcedOnly) {
+            if (state.bases[1]) {
+                if (state.bases[2]) {
+                    if (state.bases[3]) {
+                        let runner3 = state.bases[3];
+                        state.rosters[runner3.side][runner3.index].r++;
+                        batterPlayer.rbi++;
+                        state.scores[state.side]++;
+                        if(pitcher) pitcher.er++;
+                        state.bases[3] = null;
+                    }
+                    state.bases[3] = state.bases[2];
+                    state.bases[2] = null;
+                }
+                state.bases[2] = state.bases[1];
+                state.bases[1] = null;
+            }
+            state.bases[1] = currentBatterObj;
+        } else {
+            for (let b = 3; b >= 1; b--) {
+                if (state.bases[b]) {
+                    let runner = state.bases[b];
+                    let targetBase = b + numBases;
+                    state.bases[b] = null; 
+
+                    if (targetBase >= 4) {
+                        state.rosters[runner.side][runner.index].r++;
+                        batterPlayer.rbi++;
+                        state.scores[state.side]++;
+                        if(pitcher) pitcher.er++;
+                    } else {
+                        state.bases[targetBase] = runner;
+                    }
+                }
+            }
+            if (numBases >= 4) {
+                batterPlayer.r++;
+                batterPlayer.rbi++; 
+                state.scores[state.side]++;
+                if(pitcher) pitcher.er++;
+            } else {
+                state.bases[numBases] = currentBatterObj;
+            }
+        }
+        
+        if(state.side === 'home' && state.inning >= state.maxInnings && state.scores.home > state.scores.away) {
+            endGame();
+        }
+    }
+
+    function formatIPDecimal(ip, io) {
+        let dec = "00";
+        if (io === 1) dec = "33";
+        if (io === 2) dec = "66";
+        return `${ip}.${dec}`;
+    }
+
+    function getActivePitcher(pitchingTeam) {
+        const list = state.pitchers[pitchingTeam];
+        return list[list.length - 1];
+    }
+
+    function recordAction(type) {
+        if(!state.gameStarted || state.gameEnded) return;
+        let batter = state.rosters[state.side][state.idx[state.side]];
+        let pitchingTeam = (state.side === 'away') ? 'home' : 'away';
+        let pitcher = getActivePitcher(pitchingTeam);
+        if(!batter.history) batter.history = [];
+        batter.history.push(type);
+
+        if(['1B','2B','3B','HR'].includes(type)) {
+            batter.h++; batter.ab++; pitcher.h++;
+            let basesMoved = 1;
+            if (type === '2B') basesMoved = 2;
+            if (type === '3B') basesMoved = 3;
+            if (type === 'HR') basesMoved = 4;
+            advanceBaseRunners(basesMoved, false);
+        } else if(type === 'BB' || type === 'HBP') {
+            pitcher.bb++;
+            advanceBaseRunners(1, true);
+        } else if(['K','O'].includes(type)) {
+            batter.ab++;
+            if(type === 'K') pitcher.k++;
+            
+            state.lastOutPlayer[state.side] = state.idx[state.side];
+            handleOuts(1, pitcher);
+        } else if(type === 'DP') {
+            if (!state.bases[1] && !state.bases[2] && !state.bases[3]) {
+                const html = `
+                    <div class="overlay-title" style="color:var(--red);">Action Blocked</div>
+                    <p style="font-size:0.85rem; text-align:center; margin-bottom:20px; color:#94a3b8;">
+                        A Double Play is impossible because there are currently no runners on base.
+                    </p>
+                    <button class="btn btn-util" style="width:100%" onclick="closeOverlay()">OK</button>
+                `;
+                showOverlay(html);
+                return;
+            }
+            openDoublePlayOverlay();
+            return; 
+        }
+
+        if (!state.gameEnded) {
+            advanceToNextBatter();
+            checkInningSwitch();
+            updateUI();
+        }
+    }
+
+    function advanceToNextBatter() {
+        let loopSafety = 0;
+        do { 
+            state.idx[state.side] = (state.idx[state.side] + 1) % state.rosters[state.side].length; 
+            loopSafety++;
+            if(loopSafety > state.rosters[state.side].length + 1) break; 
+        } while (state.rosters[state.side][state.idx[state.side]].subbed || state.rosters[state.side][state.idx[state.side]].removed);
+    }
+
+    function verifyActiveBatterIndex(side) {
+        let loopSafety = 0;
+        while ((state.rosters[side][state.idx[side]].subbed || state.rosters[side][state.idx[side]].removed) && loopSafety < state.rosters[side].length) {
+            state.idx[side] = (state.idx[side] + 1) % state.rosters[side].length;
+            loopSafety++;
+        }
+    }
+
+    function toggleRemovedStatus(side, index, checkboxEl) {
+        if(checkboxEl.checked) {
+            state.rosters[side][index].removed = true;
+            checkboxEl.disabled = true; 
+            
+            [1, 2, 3].forEach(b => {
+                if (state.bases[b] && state.bases[b].side === side && state.bases[b].index === index) {
+                    state.bases[b] = null;
+                }
+            });
+
+            if(state.gameStarted && state.side === side && state.idx[side] === index) {
+                advanceToNextBatter();
+            }
+            updateUI();
+        }
+    }
+
+    function handleOuts(num, pitcher) {
+        for(let i=0; i<num; i++) {
+            if(state.outs < 3) {
+                state.outs++; 
+                pitcher.io++; 
+                if(pitcher.io === 3) { pitcher.ip++; pitcher.io = 0; }
+            }
+        }
+    }
+
+    function checkInningSwitch() {
+        if(state.outs >= 3) {
+            if(state.side === 'away' && state.inning >= state.maxInnings && state.scores.home > state.scores.away) {
+                endGame(); return;
+            }
+            state.outs = 0;
+            state.bases = { 1: null, 2: null, 3: null };
+            if(state.side === 'away') {
+                state.side = 'home';
+                verifyActiveBatterIndex('home');
+            } else {
+                if(state.inning >= state.maxInnings && state.scores.home !== state.scores.away) { endGame(); return; }
+                state.side = 'away'; state.inning++;
+                verifyActiveBatterIndex('away');
+            }
+        }
+    }
+
+    function scoreRun() {
+        if(!state.gameStarted || state.gameEnded) return;
+        state.scores[state.side]++;
+        let pitchingTeam = (state.side === 'away') ? 'home' : 'away';
+        let pitcher = getActivePitcher(pitchingTeam);
+        if(pitcher) pitcher.er++;
+        if(state.side === 'home' && state.inning >= state.maxInnings && state.scores.home > state.scores.away) endGame();
+    }
+
+    function endGame() {
+        state.gameEnded = true;
+        updateUI();
+        let winner = state.scores.home > state.scores.away ? state.teamNames.home : state.teamNames.away;
+        
+        const html = `
+            <div class="overlay-title" style="color:var(--gold); font-size:1.2rem;">🏆 Final Score 🏆</div>
+            <p style="font-size:1rem; text-align:center; margin: 15px 0; font-weight:bold;">
+                ${winner} Wins!
+            </p>
+            <div style="display:flex; justify-content:space-around; background:#0f172a; padding:15px; border-radius:10px; margin-bottom:20px;">
+                <div style="text-align:center;">
+                    <div style="font-size:0.65rem; color:#94a3b8;">${state.teamNames.away}</div>
+                    <div style="font-size:1.5rem; font-weight:900;">${state.scores.away}</div>
+                </div>
+                <div style="font-size:1.5rem; color:#475569;">vs</div>
+                <div style="text-align:center;">
+                    <div style="font-size:0.65rem; color:#94a3b8;">${state.teamNames.home}</div>
+                    <div style="font-size:1.5rem; font-weight:900;">${state.scores.home}</div>
+                </div>
+            </div>
+            <button class="btn btn-hit" style="width:100%; padding:14px;" onclick="location.reload()">START NEW GAME</button>
+        `;
+        showOverlay(html);
+    }
+
+    function resetGame() { 
+        const html = `
+            <div class="overlay-title" style="color:var(--red);">Exit Game?</div>
+            <p style="font-size:0.85rem; text-align:center; margin-bottom:20px; color:#94a3b8;">
+                Are you sure you want to exit to the main menu? All current stats and progress will be lost.
+            </p>
+            <div style="display:flex; gap:10px;">
+                <button class="btn btn-util" style="flex:1" onclick="closeOverlay()">CANCEL</button>
+                <button class="btn btn-out" style="flex:1" onclick="location.reload()">EXIT GAME</button>
+            </div>
+        `;
+        showOverlay(html);
+    }
+
+    function updateUI() {
+        document.getElementById('away-name-label').innerText = state.teamNames.away;
+        document.getElementById('home-name-label').innerText = state.teamNames.home;
+        document.getElementById('score-away').innerText = state.scores.away;
+        document.getElementById('score-home').innerText = state.scores.home;
+        
+        let teamName = state.teamNames[state.side].toUpperCase();
+        let half = state.side === 'away' ? 'TOP' : 'BOT';
+        document.getElementById('inning-text').innerText = `${state.inning} ${half} ${teamName}`;
+        
+        document.getElementById('out-1').className = state.outs >= 1 ? 'dot active' : 'dot';
+        document.getElementById('out-2').className = state.outs >= 2 ? 'dot active' : 'dot';
+        [1,2,3].forEach(b => document.getElementById(`base-${b}`).classList.toggle('occupied', state.bases[b] !== null));
+
+        if(state.gameStarted) {
+            let batter = state.rosters[state.side][state.idx[state.side]];
+            
+            let displayOrderNum = "";
+            let currentTrackedOrder = 1;
+            for(let i = 0; i < state.rosters[state.side].length; i++) {
+                if (i === state.idx[state.side]) {
+                    displayOrderNum = `#${currentTrackedOrder} `;
+                    break;
+                }
+                if(!state.rosters[state.side][i].subbed && !state.rosters[state.side][i].removed) {
+                    currentTrackedOrder++;
+                }
+            }
+
+            document.getElementById('live-batter').innerText = `${displayOrderNum}${batter.name || '---'} [${batter.pos}]`;
+            document.getElementById('live-batter-stats').innerText = `${batter.h}-${batter.ab}, ${batter.rbi} RBI`;
+            let pitchingTeam = (state.side === 'away') ? 'home' : 'away';
+            let pitcher = getActivePitcher(pitchingTeam);
+            document.getElementById('live-pitcher').innerText = pitcher?.name || "---";
+            document.getElementById('live-pitcher-stats').innerText = pitcher ? `${formatIPDecimal(pitcher.ip, pitcher.io)} IP | ${pitcher.k}K ${pitcher.bb}BB` : "0.00 IP";
+        }
+        renderLists(); renderBoxScore();
+    }
+    
+    function addPitcher(side, name = "Reliever") { state.pitchers[side].push({ name: name, ip: 0, io: 0, h: 0, k: 0, bb: 0, er: 0 }); }
+
+    function renderLists() {
+        ['away', 'home'].forEach(side => {
+            const el = document.getElementById(`${side}-table`);
+            if (!el) return;
+            
+            let bo = 1; 
+
+            el.innerHTML = state.rosters[side].map((p, i) => {
+                const isAtBat = (state.gameStarted && state.side === side && state.idx[side] === i && !p.removed);
+                let rowClass = '';
+                let displaySlotLabel = '';
+
+                if (p.subbed) {
+                    rowClass = 'subbed-player';
+                    displaySlotLabel = ''; 
+                } else if (p.removed) {
+                    rowClass = 'removed-player';
+                    displaySlotLabel = ''; 
+                } else {
+                    displaySlotLabel = bo;
+                    bo++; 
+                }
+                
+                if (isAtBat) rowClass += ' at-bat-highlight';
+
+                let errorsDisplay = (p.errors && p.errors > 0) ? ` <span style="color:var(--red); font-weight:bold;">(${p.errors}E)</span>` : '';
+
+                return `<tr class="${rowClass}">
+                    <td style="font-size:0.7rem; width:15px; font-weight:bold; text-align:center;">${displaySlotLabel}</td>
+                    <td style="width:25px; text-align:center;">
+                        <input type="checkbox" class="roster-checkbox" onchange="toggleRemovedStatus('${side}', ${i}, this)" ${(p.subbed) ? 'disabled' : ''} ${p.removed ? 'checked disabled' : ''}>
+                    </td>
+                    <td style="width:50px;"><select onchange="state.rosters['${side}'][${i}].pos=this.value; updateUI()" ${p.subbed || p.removed ? 'disabled' : ''}>
+                        ${POSITIONS.map(pos => `<option value="${pos}" ${p.pos === pos ? 'selected' : ''}>${pos}</option>`).join('')}
+                    </select></td>
+                    <td><input value="${p.name}" onchange="state.rosters['${side}'][${i}].name=this.value; updateUI()" ${p.subbed || p.removed ? 'disabled' : ''}>${errorsDisplay}</td>
+                    <td><button class="btn-sub" onclick="openSubOverlay('${side}', ${i})" ${p.subbed || p.removed ? 'disabled' : ''}>SUB</button></td>
+                    <td style="font-size:0.7rem; text-align:right">${p.h}-${p.ab}</td>
+                </tr>`;
+            }).join('');
+
+            const pEl = document.getElementById(`${side}-pitcher-table`);
+            if (!pEl) return;
+            let totalIO_Raw = state.pitchers[side].reduce((sum, p) => sum + p.io + (p.ip * 3), 0);
+            let totalIP_Final = Math.floor(totalIO_Raw / 3);
+            let totalIO_Final = totalIO_Raw % 3;
+            let totalER = state.pitchers[side].reduce((sum, p) => sum + p.er, 0);
+            let totalK = state.pitchers[side].reduce((sum, p) => sum + p.k, 0);
+            let totalBB = state.pitchers[side].reduce((sum, p) => sum + p.bb, 0);
+
+            pEl.innerHTML = `
+                <tr style="font-size:0.6rem; color:#94a3b8; text-transform:uppercase;"><td>Name</td><td style="text-align:right">IP</td><td style="text-align:right">ER</td><td style="text-align:right">K</td><td style="text-align:right">BB</td></tr>
+                ` + state.pitchers[side].map((p, i) => `
+                <tr>
+                    <td><input value="${p.name}" onchange="state.pitchers['${side}'][${i}].name=this.value; updateUI()"></td>
+                    <td style="font-size:0.75rem; text-align:right">${formatIPDecimal(p.ip, p.io)}</td>
+                    <td style="font-size:0.75rem; text-align:right">${p.er}</td>
+                    <td style="font-size:0.75rem; text-align:right; font-weight:bold; color:var(--gold)">${p.k}</td>
+                    <td style="font-size:0.75rem; text-align:right">${p.bb}</td>
+                </tr>`).join('') + `
+                <tr class="total-row">
+                    <td>TOTALS</td>
+                    <td style="text-align:right">${formatIPDecimal(totalIP_Final, totalIO_Final)}</td>
+                    <td style="text-align:right">${totalER}</td>
+                    <td style="text-align:right">${totalK}</td>
+                    <td style="text-align:right">${totalBB}</td>
+                </tr>`;
+            document.getElementById(`${side}-pitcher-header`).innerText = `${state.teamNames[side].toUpperCase()} PITCHERS`;
+        });
+    }
+
+    function renderBoxScore() {
+        let html = '';
+        ['away', 'home'].forEach(side => {
+            html += `<div class="box-section-title">${state.teamNames[side]}</div>`;
+            
+            let boTracker = 1;
+            state.rosters[side].forEach(p => {
+                let currentHitterOrderLabel = "";
+                if(!p.subbed && !p.removed) {
+                    currentHitterOrderLabel = ` #${boTracker}`;
+                    boTracker++;
+                }
+
+                if(p.ab > 0 || p.history.length > 0 || p.removed || (p.errors && p.errors > 0) || p.r > 0 || p.rbi > 0) {
+                    let nameColorStyle = p.removed ? 'color: var(--red) !important;' : '';
+                    let errStr = (p.errors && p.errors > 0) ? `, ${p.errors} Error(s)` : '';
+                    html += `<div style="border-bottom:1px solid #334155; padding:8px 0; display:flex; justify-content:space-between; align-items:center;">
+                        <div style="font-size:0.8rem; font-weight:bold; width:35%; ${nameColorStyle}">${p.name || '---'}${currentHitterOrderLabel} [${p.pos}]</div>
+                        <div style="font-size:0.8rem; width:25%; text-align:center; ${nameColorStyle}">${p.h}-${p.ab}, ${p.rbi} RBI, ${p.r || 0} R${errStr}</div>
+                        <div style="font-size:0.65rem; color:#94a3b8; width:40%; text-align:right;">${p.history.join(', ')}</div>
+                    </div>`;
+                }
+            });
+        });
+        document.getElementById('box-content').innerHTML = html || '<p style="text-align:center; padding:20px; color:#64748b">No stats recorded.</p>';
+    }
+
+    function openTab(id, btn) {
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        btn.classList.add('active');
+    }
+
+    function openDoublePlayOverlay() {
+        let optionsHtml = '';
+        [1, 2, 3].forEach(b => {
+            if (state.bases[b]) {
+                const runnerInfo = state.bases[b];
+                const playerObj = state.rosters[runnerInfo.side][runnerInfo.index];
+                optionsHtml += `<option value="${b}">${b}B: ${playerObj.name}</option>`;
+            }
+        });
+
+        const html = `
+            <div class="overlay-title">Double Play Execution</div>
+            <p style="font-size:0.8rem; text-align:center; margin-bottom:15px; color:#94a3b8;">
+                The batter is out. Select the base runner eliminated for the 2nd out:
+            </p>
+            <label style="font-size:0.7rem; color:#94a3b8; display:block; margin-bottom:4px;">Base Runner Out:</label>
+            <select id="dp-target-runner" style="margin-bottom:20px;">
+                ${optionsHtml}
+            </select>
+            <div style="display:flex; gap:10px;">
+                <button class="btn btn-util" style="flex:1" onclick="closeOverlay()">CANCEL</button>
+                <button class="btn btn-out" style="flex:1" onclick="processDoublePlay()">CONFIRM DP</button>
+            </div>
+        `;
+        showOverlay(html);
+    }
+
+    function processDoublePlay() {
+        const baseToRemove = parseInt(document.getElementById('dp-target-runner').value);
+        let pitchingTeam = (state.side === 'away') ? 'home' : 'away';
+        let pitcher = getActivePitcher(pitchingTeam);
+        let batter = state.rosters[state.side][state.idx[state.side]];
+
+        batter.ab++;
+        state.lastOutPlayer[state.side] = state.idx[state.side];
+        state.bases[baseToRemove] = null;
+        handleOuts(2, pitcher);
+        closeOverlay();
+        
+        if (!state.gameEnded) {
+            advanceToNextBatter();
+            checkInningSwitch();
+            updateUI();
+        }
+    }
+
+     init();
+</script>
+</body>
+</html>

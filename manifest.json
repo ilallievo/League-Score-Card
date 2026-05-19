@@ -1,0 +1,17 @@
+json{
+  "short_name": "LL Score Card",
+  "name": "My Custom iPhone App",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "start_url": "index.html",
+  "background_color": "#ffffff",
+  "theme_color": "#000000",
+  "display": "standalone",
+  "orientation": "portrait"
+}
+Use code with caution.Not
